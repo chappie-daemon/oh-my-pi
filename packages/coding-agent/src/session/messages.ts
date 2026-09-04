@@ -36,6 +36,8 @@ export {
 	LIVE_CALL_ENTRY_TYPE,
 	type LiveTurn,
 	type LiveDelegationDetails,
+	CHANNEL_INCOMING_MESSAGE_TYPE,
+	type ChannelIncomingDetails,
 	type CustomMessageContent,
 	type CustomMessagePayload,
 	type NormalizedCustomMessagePayload,
