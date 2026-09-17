@@ -1300,6 +1300,10 @@ function validateSessionPersistenceArgs(parsed: Pick<Args, "continue" | "noSessi
  * session manager.
  * `"preliminary"` flag ownership is the startup parse, before extensions may claim a built-in-named flag;
  * `onSessionContinuation` hears when the chosen session's conversation went on in a newer file.
+ *
+ * `interactive` reports whether this run owns a terminal. Pass `false` for a
+ * run whose prompt arrived on piped stdin; `--print` and explicit modes are
+ * detected from `parsed` and never auto-resume regardless.
  */
 export async function createSessionManager(
 	parsed: Args,
@@ -1309,6 +1313,7 @@ export async function createSessionManager(
 	options: {
 		nativeFlagOwnership?: "preliminary" | "resolved";
 		onSessionContinuation?: (continuation: SessionContinuation) => void;
+		interactive?: boolean;
 	} = {},
 ): Promise<SessionManager | undefined> {
 	await normalizeSessionIdArg(parsed, cwd);
@@ -1384,7 +1389,16 @@ export async function createSessionManager(
 	}
 	// Auto-resume behaves like --continue (marking it, so the session's model/thinking are restored);
 	// an explicit startup goal starts fresh.
-	if (parsed.goal === undefined && cfgAutoResume.get(activeSettings)) {
+	//
+	// This is an interactive startup convenience, so it is limited to runs that
+	// own a terminal. A headless run is normally issued while the conversation
+	// it would otherwise adopt is still live in another process — a nested
+	// `omp -p` probe, a cron job, an editor integration — and adopting it makes
+	// two writers share one transcript, replaying the pending tool calls a
+	// resume carries in. `--continue`/`--resume` still resume deliberately from
+	// any mode.
+	const interactive = options.interactive ?? (!parsed.print && parsed.mode === undefined);
+	if (parsed.goal === undefined && interactive && cfgAutoResume.get(activeSettings)) {
 		const manager = await continueRecent();
 		if (manager.getEntries().length > 0) parsed.continue = true;
 		return manager;
@@ -2048,6 +2062,7 @@ export async function runRootCommand(
 						{
 							nativeFlagOwnership: "preliminary",
 							onSessionContinuation: continuation => resumedContinuations.push(continuation),
+							interactive: isInteractive,
 						},
 					),
 		);
