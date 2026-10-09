@@ -14,7 +14,13 @@ import type { MnemopiSessionStateApi } from "../mnemopi/state";
 import type { AgentSession } from "../session/agent-session";
 import type { SessionManager } from "../session/session-manager";
 
-export type MemoryBackendId = "off" | "local" | "hindsight" | "mnemopi" | "sharpshooter";
+/**
+ * Id of the active backend. The named members are the built-in backends; the
+ * `(string & {})` arm is the documented escape hatch for a backend loaded from
+ * outside this repository (`OMP_MEMORY_BACKEND_MODULE`), which reports its own
+ * id without every consumer needing a new case.
+ */
+export type MemoryBackendId = "off" | "local" | "hindsight" | "mnemopi" | "sharpshooter" | (string & {});
 
 export interface MemoryBackendStatus {
 	backend: MemoryBackendId;
