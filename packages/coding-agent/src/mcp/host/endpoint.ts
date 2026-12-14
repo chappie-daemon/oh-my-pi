@@ -1208,8 +1208,10 @@ export class McpEndpoint implements ModuleUnit {
 		if (this.#current !== record) return;
 		// A handshake-era server pushes notifications unasked, so its stream is always worth holding.
 		const filter = discover ? supportedListChanges(ALL_LIST_CHANGES, discover) : {};
-		const wanted = filter.toolsListChanged || filter.promptsListChanged || filter.resourcesListChanged;
-		if (wanted || this.era === "legacy") void this.#watchUpstream(record, filter, meta);
+		// Hold the upstream subscription for every server, not only one that
+		// advertises list changes: a modern server can push an extension
+		// notification (a channel wake) with no list change involved.
+		void this.#watchUpstream(record, filter, meta);
 		this.#revalidate(meta, LIST_METHODS, startedAt);
 	}
 
@@ -1317,11 +1319,11 @@ export class McpEndpoint implements ModuleUnit {
 			this.#resourceUpdated(params.uri);
 			return;
 		}
-		for (const link of this.#links) {
-			for (const [id, listen] of link.listens) {
-				if (!listen.upstream) link.send(streamNotification(method, params, id));
-			}
-		}
+		// An extension method (a channel wake) belongs to no listen stream.
+		// Forward it to every attached session as-is; its MCP link raises it
+		// as a server notification.
+		logger.debug("MCP host forwarding extension notification", { server: this.#name, method });
+		for (const link of this.#links) link.send({ jsonrpc: "2.0", method, params } as never);
 	}
 
 	/** Forget stored reads now that `uri` changed, and keep a read of it still in flight out of the store. */
