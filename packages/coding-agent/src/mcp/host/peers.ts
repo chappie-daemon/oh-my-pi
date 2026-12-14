@@ -436,7 +436,14 @@ class ModernPeer implements McpPeer {
 			return;
 		}
 		const id = subscriptionIdOf(params);
-		const listen = id === undefined ? undefined : this.#listens.get(id);
+		if (id === undefined) {
+			// A modern upstream can push an extension notification outside any
+			// listen stream (a channel wake). Deliver it to every subscription,
+			// as the handshake-era peer delivers server-defined methods.
+			for (const listen of this.#listens.values()) listen.sink(method, params);
+			return;
+		}
+		const listen = this.#listens.get(id);
 		if (!listen) return;
 		if (method === MCP_SUBSCRIPTION_ACKNOWLEDGED) {
 			listen.acknowledge(subscriptionFilterOf(params.notifications));
